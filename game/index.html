@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Letterfall — Catch Letters, Spell Words</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #0d1226; color: #f2f5ff;
+    font-family: "Trebuchet MS", Verdana, sans-serif; }
+  #app { max-width: 1240px; margin: 0 auto; padding: 10px 16px 18px; }
+  header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  h1 { margin: 2px 0; font-size: 40px; letter-spacing: 2px; color: #ffd23f; }
+  h1 .drop { color: #4dd8ff; }
+  .tagline { font-size: 15px; color: #b9c4e8; }
+  .tagline b { color: #7dff9e; }
+  #layout { display: flex; gap: 14px; margin-top: 8px; align-items: stretch; }
+  #stage { position: relative; flex: 0 0 740px; }
+  #board { display: block; width: 740px; height: 620px; border-radius: 12px;
+    background: linear-gradient(#141b3d, #0a0e24); border: 3px solid #2b3a72;
+    touch-action: none; cursor: pointer; }
+  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    background: rgba(8, 11, 28, 0.82); border-radius: 12px; padding: 24px; }
+  .overlay[hidden] { display: none; }
+  .overlay h2 { font-size: 38px; margin: 4px 0; color: #ffd23f; }
+  .overlay p { font-size: 17px; line-height: 1.5; margin: 8px 0; max-width: 560px; }
+  .overlay .rules { text-align: left; font-size: 16px; line-height: 1.65;
+    background: rgba(255, 210, 63, 0.08); border: 1px solid #4a5aa0;
+    border-radius: 10px; padding: 12px 18px; margin: 10px 0; }
+  .overlay .rules b { color: #7dff9e; }
+  .bigbtn { font-size: 22px; font-weight: bold; padding: 12px 34px; border: none;
+    border-radius: 10px; background: #ffd23f; color: #201a00; cursor: pointer; }
+  .bigbtn:hover { background: #ffe27a; }
+  #panel { flex: 1; min-width: 300px; display: flex; flex-direction: column; gap: 10px; }
+  .card { background: #171e3d; border: 2px solid #2b3a72; border-radius: 10px; padding: 10px 14px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; }
+  .stat { font-size: 15px; color: #b9c4e8; }
+  .stat b { display: block; font-size: 30px; color: #fff; line-height: 1.05; }
+  #hearts { font-size: 26px; letter-spacing: 3px; color: #ff5d7a; }
+  #combo { color: #ff9f2e; font-weight: bold; font-size: 19px; }
+  #tray { display: flex; gap: 6px; min-height: 52px; align-items: center; flex-wrap: wrap; }
+  .tile { width: 46px; height: 52px; display: flex; align-items: center; justify-content: center;
+    font-size: 30px; font-weight: bold; border-radius: 8px; background: #ffd23f; color: #201a00;
+    border-bottom: 4px solid #b8930a; cursor: pointer; }
+  .tile.stone { background: #5a6478; color: #dfe4f0; border-bottom-color: #333a4a; }
+  .tile.empty { background: #232c52; border: 2px dashed #4a5aa0; border-bottom-width: 2px; cursor: default; }
+  .tile:hover:not(.empty) { filter: brightness(1.15); }
+  #trayHint { font-size: 13px; color: #9aa8d6; margin-top: 4px; }
+  #bonus { font-size: 17px; }
+  #bonus .blanks { letter-spacing: 6px; font-size: 24px; font-weight: bold; color: #7dff9e; }
+  #message { min-height: 26px; font-size: 17px; font-weight: bold; color: #7dff9e; }
+  #message.bad { color: #ff5d7a; }
+  #log { list-style: none; margin: 0; padding: 0; font-size: 15px; line-height: 1.6; max-height: 96px; overflow: hidden; }
+  #log li b { color: #ffd23f; }
+  .btnrow { display: flex; gap: 8px; }
+  button.act { flex: 1; font-size: 17px; font-weight: bold; padding: 10px 6px; border: none;
+    border-radius: 8px; background: #2e6bff; color: #fff; cursor: pointer; }
+  button.act:hover { background: #4d84ff; }
+  button.act.warn { background: #5a6478; }
+  #howto { font-size: 14px; line-height: 1.55; color: #c6cfee; }
+  #howto h3 { margin: 0 0 6px; color: #4dd8ff; font-size: 16px; }
+  #howto b { color: #ffd23f; }
+  #howto kbd { background: #2b3a72; border-radius: 4px; padding: 1px 6px; font-family: inherit; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #finalScore { font-size: 52px; color: #ffd23f; font-weight: bold; margin: 2px 0; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>LETTER<span class="drop">FALL</span></h1>
+    <p class="tagline">Letters rain from the sky. <b>Catch them. Spell words. Beat the clock.</b></p>
+  </header>
+  <div id="layout">
+    <div id="stage">
+      <canvas id="board" width="740" height="620" aria-label="Letterfall playfield: letters fall in seven columns"></canvas>
+      <div class="overlay" id="menuOverlay">
+        <h2>LETTERFALL</h2>
+        <p>Catch falling letters with your basket and spell real words before time runs out.</p>
+        <div class="rules">
+          <b>HOW TO PLAY</b><br>
+          &#8592; &#8594; or mouse &mdash; move the basket &nbsp;&middot;&nbsp; catch letters into your tray<br>
+          <b>ENTER</b> &mdash; score the tray as a word (3+ letters) &nbsp;&middot;&nbsp; <b>BACKSPACE</b> &mdash; toss last letter<br>
+          Longer words score more: points = letters &times; letters &times; 10, times your combo.<br>
+          Spell the <b>BONUS WORD</b> for +150. Grey stone tiles clog your tray &mdash; toss them!<br>
+          3 hearts. A wrong word costs one. 90 seconds on the clock.
+        </div>
+        <button class="bigbtn" id="startBtn">▶ START PLAYING</button>
+        <p>Keyboard and mouse both work. No install, no network.</p>
+      </div>
+      <div class="overlay" id="overOverlay" hidden>
+        <h2 id="overTitle">TIME&rsquo;S UP!</h2>
+        <p>Your final score</p>
+        <div id="finalScore">0</div>
+        <p id="finalDetail"></p>
+        <button class="bigbtn" id="againBtn">↻ PLAY AGAIN</button>
+      </div>
+    </div>
+    <div id="panel">
+      <div class="card row">
+        <div class="stat">SCORE<b id="score">0</b></div>
+        <div class="stat">TIME<b id="time">90</b></div>
+        <div class="stat">LEVEL<b id="level">1</b></div>
+      </div>
+      <div class="card row">
+        <div class="stat">HEARTS<div id="hearts">♥♥♥</div></div>
+        <div class="stat">COMBO<div id="combo">×1</div></div>
+      </div>
+      <div class="card">
+        <div id="bonus">BONUS WORD: <span class="blanks" id="bonusBlanks">_ _ _ _ _</span></div>
+        <div id="message" role="status">Catch letters, then press ENTER to score a word!</div>
+      </div>
+      <div class="card">
+        <div class="stat">YOUR TRAY — click a tile to toss it</div>
+        <div id="tray"></div>
+        <div id="trayHint">Tray holds up to 8 letters. ENTER scores it as one word.</div>
+        <div class="btnrow" style="margin-top:8px">
+          <button class="act" id="submitBtn">✓ SCORE WORD (Enter)</button>
+          <button class="act warn" id="clearBtn">✕ Clear (C)</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="stat">WORDS YOU SCORED</div>
+        <ul id="log"><li>No words yet — catch some letters!</li></ul>
+      </div>
+      <div class="card" id="howto">
+        <h3>HOW TO PLAY — the twist</h3>
+        Most word games hand you letters. Here the sky hands them to you &mdash; falling,
+        fast, and mixed with useless stone tiles. You choose <b>which letters to catch</b>
+        and which to let drop, so every word is a little rescue mission. Chain valid
+        words to grow your <b>combo multiplier</b>, and hunt the hidden
+        <b> bonus word</b> for +150. Controls: <kbd>←</kbd><kbd>→</kbd> or mouse to move,
+        <kbd>Enter</kbd> to score, <kbd>Backspace</kbd> to toss, <kbd>C</kbd> to clear.
+      </div>
+    </div>
+  </div>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
